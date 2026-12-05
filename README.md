@@ -2,7 +2,7 @@
 
 **Student:** Pearlrose Nwuke
 **Course:** COURSE CODE – COURSE NAME
-**Instructor:** INSTRUCTOR NAME
+**Instructor:** Dr Kishor Gupta
 **Date:** December 5, 2026
 **Environment:** Windows, Docker Desktop with Kubernetes enabled (node: `desktop-control-plane`)
 
