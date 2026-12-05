@@ -1,9 +1,10 @@
 # Kubernetes Basics – Lab Assignment 1.6
 
-**Student:** FIRSTNAME LASTNAME
+**Student:** Pearlrose Nwuke
 **Course:** COURSE CODE – COURSE NAME
 **Instructor:** INSTRUCTOR NAME
-**Date:** DATE
+**Date:** December 5, 2026
+**Environment:** Windows, Docker Desktop with Kubernetes enabled (node: `desktop-control-plane`)
 
 ---
 
@@ -30,8 +31,8 @@ kubectl get nodes
 
 ### Run the project
 ```bash
-git clone https://github.com/<your-username>/firstname-lastname-kubernetes-assignment.git
-cd firstname-lastname-kubernetes-assignment
+git clone https://github.com/nwukepearlrose1-hue/pearlrose-nwuke-kubernetes-assignment.git
+cd pearlrose-nwuke-kubernetes-assignment
 
 kubectl apply -f deployment.yaml
 kubectl apply -f service.yaml
@@ -64,7 +65,7 @@ kubectl get pods -o wide
 # Part 3 – Service
 kubectl apply -f service.yaml
 kubectl get services
-kubectl port-forward service/student-web-service 8080:80   # or: minikube service student-web-service
+kubectl port-forward service/student-web-service 8080:80
 
 # Part 4 – Scaling
 kubectl scale deployment student-web-deployment --replicas=4
@@ -73,13 +74,13 @@ kubectl scale deployment student-web-deployment --replicas=2
 
 # Part 5 – Recovery
 kubectl get pods
-kubectl delete pod <pod-name>
+kubectl delete pod student-web-deployment-76b6d487f6-z9fh4
 kubectl get pods
 kubectl get pods
 
 # Part 6 – Inspection
-kubectl describe pod <pod-name>
-kubectl logs <pod-name>
+kubectl describe pod student-web-deployment-76b6d487f6-zkm8d
+kubectl logs student-web-deployment-76b6d487f6-zkm8d
 
 # Part 7 – Update
 kubectl set image deployment/student-web-deployment nginx-container=nginx:stable-alpine
@@ -99,17 +100,27 @@ kubectl get services
 
 | Field | Value |
 |---|---|
-| Pod name | `student-web-deployment-XXXXXXXXXX-XXXXX` |
+| Pod name | `student-web-deployment-76b6d487f6-zkm8d` |
+| Namespace | `default` |
 | Container name | `nginx-container` |
 | Container image | `nginx:alpine` |
-| Pod status | `Running` |
-| Pod IP address | `10.X.X.X` |
-| Node name | `NODE-NAME` (e.g. `docker-desktop` or `minikube`) |
+| Pod status | `Running` (Ready: True, Restart Count: 0) |
+| Pod IP address | `10.244.0.5` |
+| Node name | `desktop-control-plane` |
+| Controlled by | `ReplicaSet/student-web-deployment-76b6d487f6` |
 | Number of application replicas | `2` |
 
 ## 6. What Happened When a Pod Was Deleted
 
-After I deleted Pod `<deleted-pod-name>`, the next `kubectl get pods` showed a new Pod with a different name being created (status `ContainerCreating`, then `Running`). This happened because the Deployment's ReplicaSet saw that only one Pod was running while two were requested, so it automatically created a replacement. The application stayed available the whole time because the other Pod kept serving traffic through the Service.
+Before the test, two Pods were running: `student-web-deployment-76b6d487f6-z9fh4` and `student-web-deployment-76b6d487f6-zkm8d`. I deleted `z9fh4` with `kubectl delete pod`, and the next `kubectl get pods` showed a new Pod, `student-web-deployment-76b6d487f6-xh66k`, already `Running` with an age of only 10 seconds, while `zkm8d` (8m28s old) kept running.
+
+This happened because the Deployment is configured with `replicas: 2`. Its ReplicaSet noticed that only one Pod was left and immediately created a replacement to return to the desired state. The application stayed available the whole time because the remaining Pod continued to serve traffic through the Service.
+
+### Scaling results (Part 4)
+Running `kubectl scale ... --replicas=4` added two new Pods (`45sz6` and `z46pc`, 7 seconds old) next to the two original Pods (6m52s old), all `1/1 Running`. Scaling back to `--replicas=2` removed the two newest Pods and kept the originals.
+
+### Update results (Part 7)
+Running `kubectl set image` changed the container image from `nginx:alpine` to `nginx:stable-alpine`. `kubectl rollout status` reported that the deployment was successfully rolled out, and `kubectl rollout history` showed two revisions: revision 1 (`nginx:alpine`) and revision 2 (`nginx:stable-alpine`). `kubectl describe deployment` confirmed `Image: nginx:stable-alpine`. Kubernetes did a rolling update, replacing the old Pods with new ones without taking the application down.
 
 ## 7. Why Multiple Replicas Are Useful
 
@@ -129,12 +140,20 @@ Running several replicas means the application stays available if one Pod crashe
 
 ## 9. Problems Encountered and Resolutions
 
-- **Problem:** _Describe any issue you hit, e.g. `kubectl get nodes` returned "connection refused"._
-  **Resolution:** _e.g. Kubernetes was not enabled in Docker Desktop; enabled it under Settings → Kubernetes and waited for the green status._
-- **Problem:** _e.g. Port 8080 was already in use when running port-forward._
-  **Resolution:** _e.g. Used a different local port: `kubectl port-forward service/student-web-service 8081:80`._
+- **Problem:** `kubectl apply -f deployment.yaml` returned `error: the path "deployment.yaml" does not exist`.
+  **Resolution:** After unzipping, the project files were inside an extra subfolder. I ran `dir /s /b *.yaml*` to find them and used `cd` to move into the folder that contained `deployment.yaml`.
 
-_(Replace with what actually happened to you. If you had no problems, say so.)_
+- **Problem:** While trying to move the files up a folder, I accidentally typed `kubectl move` instead of `move`, so the files did not move. The next command then deleted the subfolder with the files still inside it.
+  **Resolution:** I re-extracted the project from the zip file and worked directly inside the folder that contained the files. I learned to check `dir` before deleting anything.
+
+- **Problem:** Right after deploying, both Pods showed `Pending` with no node or IP assigned.
+  **Resolution:** Kubernetes in Docker Desktop had not finished starting. After waiting for the node to become ready, both Pods changed to `Running`.
+
+- **Problem:** The browser showed `localhost refused to connect` (`ERR_CONNECTION_REFUSED`) at http://localhost:8080.
+  **Resolution:** The `kubectl port-forward` command had not been started yet. Once I ran it and left the terminal open, the Nginx welcome page loaded.
+
+- **Problem:** `git push` returned `remote: Repository not found`.
+  **Resolution:** The GitHub repository had been created as `Pearlrose-Nwuke-Kubernetes`, which did not match the remote URL. I renamed it to the required `pearlrose-nwuke-kubernetes-assignment` (or updated the remote URL to match) and pushed again.
 
 ## 10. Questions
 
@@ -161,3 +180,7 @@ Scaling means changing the number of running instances of an application to matc
 
 **8. Why are multiple replicas useful?**
 Multiple replicas provide high availability, because if one Pod fails the others keep serving requests. They also share incoming traffic, which improves performance under load. Finally, they make zero-downtime rolling updates possible, since Pods can be replaced one at a time.
+
+---
+
+**Repository:** https://github.com/nwukepearlrose1-hue/pearlrose-nwuke-kubernetes-assignment
